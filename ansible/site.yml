@@ -1,0 +1,7 @@
+---
+- name: Configure k3s node
+  hosts: k3s
+  become: true
+  roles:
+    - common
+    - k3s

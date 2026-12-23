@@ -1,0 +1,5 @@
+# {{ ansible_managed }}
+write-kubeconfig-mode: "0600"
+secrets-encryption: true
+tls-san:
+  - {{ ansible_host | default(inventory_hostname) }}

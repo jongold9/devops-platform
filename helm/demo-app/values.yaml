@@ -1,0 +1,27 @@
+image:
+  repository: ghcr.io/jongold9/devops-platform
+  tag: "" # defaults to appVersion
+  pullPolicy: IfNotPresent
+
+replicas: 2 # ignored when autoscaling is enabled
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 128Mi
+
+autoscaling: # needs metrics-server (bundled with k3s)
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+
+ingress:
+  enabled: false
+  className: traefik
+  host: demo.example.com
+
+monitoring: # needs the Prometheus Operator CRDs
+  enabled: false

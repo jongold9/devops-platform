@@ -1,0 +1,26 @@
+# Values for the kube-prometheus-stack chart.
+prometheus:
+  prometheusSpec:
+    retention: 7d
+    # Pick up ServiceMonitors and rules from every release, not only this one.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+
+grafana:
+  sidecar:
+    dashboards:
+      searchNamespace: ALL
+
+# k3s runs these inside a single process, so there is nothing separate to scrape.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+kubeEtcd:
+  enabled: false

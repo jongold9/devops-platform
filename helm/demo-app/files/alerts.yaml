@@ -1,0 +1,35 @@
+groups:
+  - name: demo-app
+    rules:
+      - alert: DemoAppDown
+        expr: absent(up{job="demo-app"} == 1)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: No healthy demo-app instances
+          description: Prometheus has not scraped a healthy demo-app pod for 2 minutes.
+
+      # Probes hit /healthz all the time and would hide real errors and latency.
+      - alert: DemoAppHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="demo-app", route!="/healthz", status=~"5.."}[5m]))
+            / sum(rate(http_requests_total{job="demo-app", route!="/healthz"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: demo-app error rate is above 5%
+          description: "{{ $value | humanizePercentage }} of requests fail with 5xx."
+
+      - alert: DemoAppHighLatency
+        expr: |
+          histogram_quantile(0.95, sum by (le) (
+            rate(http_request_duration_seconds_bucket{job="demo-app", route!="/healthz"}[5m])
+          )) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: demo-app p95 latency is above 500 ms
+          description: "p95 latency is {{ $value | humanizeDuration }}."

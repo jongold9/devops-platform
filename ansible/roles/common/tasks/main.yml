@@ -1,0 +1,36 @@
+---
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      - unattended-upgrades
+      - fail2ban
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Enable automatic security updates
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Harden SSH
+  ansible.builtin.copy:
+    # 00- prefix: sshd keeps the first value it reads.
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    content: |
+      PasswordAuthentication no
+      PermitRootLogin no
+      X11Forwarding no
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Reload ssh
+
+- name: Check the resulting SSH configuration
+  ansible.builtin.command: sshd -t
+  changed_when: false

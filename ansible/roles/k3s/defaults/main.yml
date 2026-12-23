@@ -1,0 +1,6 @@
+---
+k3s_version: v1.37.4+k3s1
+k3s_release_url: "https://github.com/k3s-io/k3s/releases/download/{{ k3s_version | urlencode }}"
+k3s_arch: "{{ 'arm64' if ansible_facts.architecture == 'aarch64' else 'amd64' }}"
+k3s_binary: "{{ 'k3s-arm64' if k3s_arch == 'arm64' else 'k3s' }}"
+k3s_kubeconfig_dest: "{{ playbook_dir }}/../kubeconfig"

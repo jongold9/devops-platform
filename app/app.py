@@ -1,0 +1,41 @@
+import os
+import socket
+import time
+
+from flask import Flask, g, jsonify, request
+from prometheus_client import Counter, Histogram
+
+REQUESTS = Counter(
+    "http_requests_total", "HTTP requests", ["method", "route", "status"]
+)
+LATENCY = Histogram("http_request_duration_seconds", "HTTP request latency", ["route"])
+
+app = Flask(__name__)
+
+
+@app.before_request
+def start_timer():
+    g.start = time.perf_counter()
+
+
+@app.after_request
+def record_metrics(response):
+    # Label by route pattern, not raw path: random URLs must not create new series.
+    route = request.url_rule.rule if request.url_rule else "unmatched"
+    REQUESTS.labels(request.method, route, response.status_code).inc()
+    LATENCY.labels(route).observe(time.perf_counter() - g.start)
+    return response
+
+
+@app.get("/")
+def index():
+    return jsonify(
+        service="demo-app",
+        version=os.getenv("APP_VERSION", "dev"),
+        host=socket.gethostname(),
+    )
+
+
+@app.get("/healthz")
+def healthz():
+    return jsonify(status="ok")
