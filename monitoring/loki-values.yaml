@@ -1,0 +1,55 @@
+# Values for the loki chart: one pod with a local disk, enough for a single node.
+deploymentMode: Monolithic
+
+loki:
+  auth_enabled: false # single tenant, reachable only inside the cluster
+  commonConfig:
+    replication_factor: 1
+  storage:
+    type: filesystem
+  schemaConfig:
+    configs:
+      - from: "2026-01-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index:
+          prefix: index_
+          period: 24h
+  limits_config:
+    retention_period: 7d # same as Prometheus
+  compactor:
+    retention_enabled: true # without this, retention_period deletes nothing
+    delete_request_store: filesystem
+  analytics:
+    reporting_enabled: false
+
+singleBinary:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+
+# The chart defaults to the scalable mode, whose parts must be off here.
+write:
+  replicas: 0
+read:
+  replicas: 0
+backend:
+  replicas: 0
+
+# Useful for large installations only.
+gateway:
+  enabled: false
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+sidecar:
+  rules:
+    enabled: false
+lokiCanary:
+  enabled: false
+test:
+  enabled: false

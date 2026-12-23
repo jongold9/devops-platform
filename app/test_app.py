@@ -1,3 +1,5 @@
+import json
+
 from prometheus_client import REGISTRY
 
 from app import app
@@ -25,3 +27,12 @@ def test_unknown_paths_share_one_metric_series():
     client.get("/random-1")
     client.get("/random-2")
     assert requests_total("unmatched", "404") == before + 2
+
+
+def test_requests_are_logged_as_json(caplog):
+    client.get('/a"b')
+    client.get("/healthz")
+    assert len(caplog.records) == 1
+    entry = json.loads(caplog.records[0].message)
+    assert entry["path"] == '/a"b'
+    assert entry["status"] == 404
