@@ -14,6 +14,11 @@ grafana:
   sidecar:
     dashboards:
       searchNamespace: ALL
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      uid: loki
+      url: http://loki:3100
 
 # k3s runs these inside a single process, so there is nothing separate to scrape.
 kubeControllerManager:

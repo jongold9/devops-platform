@@ -4,7 +4,8 @@ One small service taken all the way from code to a monitored Kubernetes deployme
 
 ```
 Terraform ──► EC2 on AWS ──► Ansible ──► k3s ──► Helm ──► demo-app
-                                                   └────► Prometheus + Grafana
+                                                   ├────► Prometheus (metrics) ──┐
+                                                   └────► Alloy ► Loki (logs) ───┴► Grafana
 GitHub Actions: lint → test → deploy to kind → scan image → push to GHCR
 ```
 
@@ -14,14 +15,14 @@ GitHub Actions: lint → test → deploy to kind → scan image → push to GHCR
 | `terraform/` | VPC, security group, EC2 node, S3 remote state, GitHub OIDC role |
 | `ansible/` | SSH hardening, automatic security updates, pinned k3s |
 | `helm/demo-app/` | Deployment, HPA, PDB, Ingress, ServiceMonitor, alerts, dashboard |
-| `monitoring/` | kube-prometheus-stack values, alert unit tests |
+| `monitoring/` | Prometheus, Grafana, Loki and Alloy values, alert unit tests |
 
 ## Run locally
 
 Needs Docker (about 4 GB of RAM), kind, kubectl and Helm. No cloud account.
 
 ```bash
-make up        # kind cluster + monitoring + app + smoke test
+make up        # kind cluster + metrics + logs + app + smoke test
 make grafana   # prints the login, then opens http://localhost:3000
 make down
 ```
@@ -49,12 +50,10 @@ terraform output -raw ansible_inventory > ../ansible/inventory.ini
 cd ../ansible
 ansible-playbook site.yml
 
-# 4. Monitoring and the application
+# 4. Monitoring, logging and the application
 cd ..
 export KUBECONFIG=$PWD/kubeconfig
-helm upgrade --install monitoring kube-prometheus-stack \
-  --repo https://prometheus-community.github.io/helm-charts --version 96.9.4 \
-  -n monitoring --create-namespace -f monitoring/values.yaml --wait
+make monitoring logging HELM=helm   # the cluster from KUBECONFIG instead of kind
 helm upgrade --install demo-app helm/demo-app -n demo --create-namespace \
   --set image.tag=<commit-sha> --set monitoring.enabled=true \
   --set autoscaling.enabled=true --set ingress.enabled=true --set ingress.host=<your-domain>
@@ -72,6 +71,8 @@ To get `terraform plan` on pull requests, set these repository variables:
 - **No AWS keys in GitHub.** CI gets short-lived credentials through OIDC, and its role can read only the state, the AMI ID and EC2 metadata. Apply is manual.
 - **SSH and the Kubernetes API are never public.** Terraform rejects a `/0` admin CIDR, and a test covers it.
 - **Metrics use a separate port,** so the Ingress does not expose them.
+- **Loki, not ELK.** Logs sit next to metrics in the same Grafana and need far less memory than Elasticsearch. The trade-off: no full-text index, so searches over large volumes are slower.
+- **Alloy reads logs through the Kubernetes API.** It needs no root and no access to the node's disk. With many nodes, a DaemonSet that reads log files would put less load on the API.
 - **Alerts have unit tests.** `promtool` checks that they fire, and that losing one of two pods does not page anyone.
 - **Actions are pinned to commit SHAs,** because tags can be moved.
 
@@ -79,4 +80,5 @@ To get `terraform plan` on pull requests, set these repository variables:
 
 - No TLS yet. Next step: cert-manager with Let's Encrypt.
 - Alertmanager has no receiver, so alerts are visible only in its UI.
-- Deployment to AWS is manual. Next step: Argo CD.
+- Loki has no authentication and stores logs on one local disk for 7 days. Production would use object storage.
+- Deployment to AWS is manual. [gitops-argocd](https://github.com/jongold9/gitops-argocd) shows the same chart delivered by Argo CD.

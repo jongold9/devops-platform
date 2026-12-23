@@ -5,7 +5,7 @@ bind = "0.0.0.0:8000"
 workers = 1
 threads = 8
 worker_tmp_dir = "/dev/shm"
-accesslog = "-"
+# No accesslog: the app writes its own, as JSON.
 
 
 def post_worker_init(worker):

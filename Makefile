@@ -2,13 +2,15 @@ CLUSTER       := devops-platform
 IMAGE         := ghcr.io/jongold9/devops-platform
 TAG           := local
 STACK_VERSION := 96.9.4
+LOKI_VERSION  := 22.6.0
+ALLOY_VERSION := 1.17.0
 # Always target the kind cluster, never whatever context is currently active.
 KUBECTL       := kubectl --context kind-$(CLUSTER)
 HELM          := helm --kube-context kind-$(CLUSTER)
 
-.PHONY: up cluster image monitoring app smoke grafana down test
+.PHONY: up cluster image monitoring logging app smoke grafana down test
 
-up: cluster image monitoring app smoke ## Everything, locally, in kind
+up: cluster image monitoring logging app smoke ## Everything, locally, in kind
 
 cluster:
 	kind get clusters | grep -qx $(CLUSTER) || kind create cluster --name $(CLUSTER) --wait 2m
@@ -21,6 +23,14 @@ monitoring:
 	$(HELM) upgrade --install monitoring kube-prometheus-stack \
 		--repo https://prometheus-community.github.io/helm-charts --version $(STACK_VERSION) \
 		--namespace monitoring --create-namespace -f monitoring/values.yaml --wait --timeout 10m
+
+logging:
+	$(HELM) upgrade --install loki loki \
+		--repo https://grafana-community.github.io/helm-charts --version $(LOKI_VERSION) \
+		--namespace monitoring --create-namespace -f monitoring/loki-values.yaml --wait --timeout 5m
+	$(HELM) upgrade --install alloy alloy \
+		--repo https://grafana.github.io/helm-charts --version $(ALLOY_VERSION) \
+		--namespace monitoring -f monitoring/alloy-values.yaml --wait --timeout 5m
 
 app:
 	$(HELM) upgrade --install demo-app helm/demo-app --namespace demo --create-namespace \
