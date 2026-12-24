@@ -1,0 +1,48 @@
+# In namespaces labelled image-policy=signed, a pod starts only if every image in it
+# was built and signed by this repository's CI on main.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: signed-by-ci
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail # no answer from Kyverno or the registry means no new pod
+  webhookConfiguration:
+    timeoutSeconds: 30
+  evaluation:
+    background:
+      enabled: false # checks new pods only; reports on running ones cannot cover debug containers
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        image-policy: signed
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods, pods/ephemeralcontainers]
+  matchImageReferences:
+    - glob: "*" # every image, so one from another registry cannot slip through
+  validationConfigurations:
+    mutateDigest: true # run exactly the image that was checked, even if the tag moves
+    verifyDigest: true
+    required: true
+  attestations:
+    - name: provenance
+      intoto:
+        type: https://slsa.dev/provenance/v1
+  attestors:
+    - name: ci
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/jongold9/devops-platform/.github/workflows/ci.yml@refs/heads/main
+        ctlog:
+          url: https://rekor.sigstore.dev
+  validations:
+    - message: every image must be signed by the CI of jongold9/devops-platform
+      expression: >-
+        images.containers.map(i, verifyAttestationSignatures(i, attestations.provenance, [attestors.ci])).all(n, n > 0) &&
+        images.initContainers.map(i, verifyAttestationSignatures(i, attestations.provenance, [attestors.ci])).all(n, n > 0) &&
+        images.ephemeralContainers.map(i, verifyAttestationSignatures(i, attestations.provenance, [attestors.ci])).all(n, n > 0)
