@@ -4,11 +4,14 @@ TAG           := local
 STACK_VERSION := 96.9.4
 LOKI_VERSION  := 22.6.0
 ALLOY_VERSION := 1.17.0
+KYVERNO_VERSION := 3.10.0
+# An image that CI built and signed on main; a local build has no signature.
+SIGNED_TAG    := 06fab317f7563088cf34c81c4beb077fd12f923f
 # Always target the kind cluster, never whatever context is currently active.
 KUBECTL       := kubectl --context kind-$(CLUSTER)
 HELM          := helm --kube-context kind-$(CLUSTER)
 
-.PHONY: up cluster image monitoring logging app smoke grafana down test
+.PHONY: up cluster image monitoring logging app smoke security grafana down test
 
 up: cluster image monitoring logging app smoke ## Everything, locally, in kind
 
@@ -41,6 +44,16 @@ app:
 
 smoke:
 	KUBECTL="$(KUBECTL)" ./smoke-test.sh
+
+security: cluster ## Admit only signed images, then attack the cluster
+	$(HELM) upgrade --install kyverno kyverno \
+		--repo https://kyverno.github.io/kyverno --version $(KYVERNO_VERSION) \
+		--namespace kyverno --create-namespace --wait --timeout 5m
+	$(KUBECTL) apply -f security/namespace.yaml -f security/image-policy.yaml
+	$(KUBECTL) wait --for=condition=Ready imagevalidatingpolicies/signed-by-ci --timeout 2m
+	$(HELM) upgrade --install demo-app helm/demo-app --namespace secure \
+		--set image.tag=$(SIGNED_TAG) --wait --timeout 5m
+	KUBECTL="$(KUBECTL)" IMAGE=$(IMAGE) SIGNED_TAG=$(SIGNED_TAG) ./security-test.sh
 
 grafana:
 	@echo "http://localhost:3000  user: admin  password: $$($(KUBECTL) -n monitoring get secret monitoring-grafana -o jsonpath='{.data.admin-password}' | base64 -d)"
