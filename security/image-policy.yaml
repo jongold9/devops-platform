@@ -9,6 +9,9 @@ spec:
   failurePolicy: Fail # no answer from Kyverno or the registry means no new pod
   webhookConfiguration:
     timeoutSeconds: 30
+  evaluation:
+    background:
+      enabled: false # checks new pods only; reports on running ones cannot cover debug containers
   matchConstraints:
     namespaceSelector:
       matchLabels:

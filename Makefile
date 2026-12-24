@@ -50,7 +50,8 @@ security: cluster ## Admit only signed images, then attack the cluster
 		--repo https://kyverno.github.io/kyverno --version $(KYVERNO_VERSION) \
 		--namespace kyverno --create-namespace --wait --timeout 5m
 	$(KUBECTL) apply -f security/namespace.yaml -f security/image-policy.yaml
-	$(KUBECTL) wait --for=condition=Ready imagevalidatingpolicies/signed-by-ci --timeout 2m
+	$(KUBECTL) wait imagevalidatingpolicies/signed-by-ci --timeout 2m \
+		--for=jsonpath='{.status.conditionStatus.conditions[?(@.type=="WebhookConfigured")].status}'=True
 	$(HELM) upgrade --install demo-app helm/demo-app --namespace secure \
 		--set image.tag=$(SIGNED_TAG) --wait --timeout 5m
 	KUBECTL="$(KUBECTL)" IMAGE=$(IMAGE) SIGNED_TAG=$(SIGNED_TAG) ./security-test.sh
