@@ -66,7 +66,7 @@ pod foreign "$FOREIGN"                                   | rejected "an image si
 pod public docker.io/library/busybox:1.37                | rejected "a public image" "$reason"
 pod hidden "$IMAGE:$SIGNED_TAG" "$UNSIGNED"              | rejected "an unsigned init container next to a signed image" "$reason"
 
-if out=$($KUBECTL -n secure debug "$($KUBECTL -n secure get pods -o name | head -1)" --image="$UNSIGNED" 2>&1); then
+if out=$($KUBECTL -n secure debug "$($KUBECTL -n secure get pods -o name | head -1)" --image="$UNSIGNED" --profile=restricted 2>&1); then
   fail "a debug container with an unsigned image was accepted"
 fi
 [[ $out == *"$reason"* ]] || fail "the debug container was rejected for another reason: $out"

@@ -6,7 +6,7 @@ One small service taken all the way from code to a monitored Kubernetes deployme
 Terraform ──► EC2 on AWS ──► Ansible ──► k3s ──► Helm ──► demo-app
                                                    ├────► Prometheus (metrics) ──┐
                                                    └────► Alloy ► Loki (logs) ───┴► Grafana
-GitHub Actions: lint → test → deploy to kind → scan image → push to GHCR → sign
+GitHub Actions: lint → test → deploy to kind → attack it → scan image → push to GHCR → sign
 ```
 
 | Path | What it does |
@@ -16,6 +16,7 @@ GitHub Actions: lint → test → deploy to kind → scan image → push to GHCR
 | `ansible/` | SSH hardening, automatic security updates, pinned k3s |
 | `helm/demo-app/` | Deployment, HPA, PDB, Ingress, NetworkPolicy, ServiceMonitor, alerts, dashboard |
 | `monitoring/` | Prometheus, Grafana, Loki and Alloy values, alert unit tests |
+| `security/` | Policy that admits only images signed by CI, a namespace that rejects root |
 
 ## Run locally
 
@@ -27,7 +28,27 @@ make grafana   # prints the login, then opens http://localhost:3000
 make down
 ```
 
+`make security` creates the same kind cluster if needed, installs Kyverno and attacks it (see below).
 `make test` runs every static check. It also needs Terraform, promtool, ansible-lint and `app/requirements-dev.txt`.
+
+## Security, tested by attacks
+
+`make security` runs the image that CI signed, then tries to break the rules. CI does the same on every pull request. An attack counts as stopped only if it fails for the expected reason, and legitimate requests must keep working.
+
+| Attack | Stopped by |
+|---|---|
+| An unsigned image from this very repository | Signature policy (Kyverno) |
+| An image signed by the CI of another repository, or a public one | Signature policy |
+| An unsigned image hidden in an init or debug container | Signature policy |
+| A pod that may run as root | Pod Security, built into Kubernetes |
+| Another namespace opening the application or its metrics | NetworkPolicy |
+| The application connecting to another pod | NetworkPolicy |
+
+Check an image yourself; its component list is signed as well, per architecture:
+
+```bash
+gh attestation verify oci://ghcr.io/jongold9/devops-platform:<commit-sha> --repo jongold9/devops-platform
+```
 
 ## Deploy to AWS
 
@@ -73,11 +94,14 @@ To get `terraform plan` on pull requests, set these repository variables:
 - **Metrics use a separate port,** so the Ingress does not expose them.
 - **Loki, not ELK.** Logs sit next to metrics in the same Grafana and need far less memory than Elasticsearch. The trade-off: no full-text index, so searches over large volumes are slower.
 - **Alloy reads logs through the Kubernetes API.** It needs no root and no access to the node's disk. With many nodes, a DaemonSet that reads log files would put less load on the API.
+- **Signatures without keys.** CI signs with its short-lived GitHub identity, so there is no private key to leak. The policy accepts only the CI workflow on `main`.
+- **No signature check, no new pod.** If Kyverno or the registry is down, pods in a protected namespace do not start. Production needs at least two Kyverno replicas.
 - **Alerts have unit tests.** `promtool` checks that they fire, and that losing one of two pods does not page anyone.
 - **Actions are pinned to commit SHAs,** because tags can be moved.
 
 ## Known limits
 
+- Only namespaces labelled `image-policy=signed` are protected. The steps above for AWS and `make up` do not install Kyverno.
 - No TLS yet. Next step: cert-manager with Let's Encrypt.
 - Alertmanager has no receiver, so alerts are visible only in its UI.
 - Loki has no authentication and stores logs on one local disk for 7 days. Production would use object storage.
