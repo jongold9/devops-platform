@@ -25,3 +25,7 @@ ingress:
 
 monitoring: # needs the Prometheus Operator CRDs
   enabled: false
+
+networkPolicy: # needs a network plugin that enforces it: k3s and current kind do
+  ingressNamespace: kube-system # where the ingress controller runs; Traefik in k3s
+  monitoringNamespace: monitoring

@@ -6,7 +6,7 @@ One small service taken all the way from code to a monitored Kubernetes deployme
 Terraform ──► EC2 on AWS ──► Ansible ──► k3s ──► Helm ──► demo-app
                                                    ├────► Prometheus (metrics) ──┐
                                                    └────► Alloy ► Loki (logs) ───┴► Grafana
-GitHub Actions: lint → test → deploy to kind → scan image → push to GHCR
+GitHub Actions: lint → test → deploy to kind → scan image → push to GHCR → sign
 ```
 
 | Path | What it does |
@@ -14,7 +14,7 @@ GitHub Actions: lint → test → deploy to kind → scan image → push to GHCR
 | `app/` | Flask service with Prometheus metrics, non-root image |
 | `terraform/` | VPC, security group, EC2 node, S3 remote state, GitHub OIDC role |
 | `ansible/` | SSH hardening, automatic security updates, pinned k3s |
-| `helm/demo-app/` | Deployment, HPA, PDB, Ingress, ServiceMonitor, alerts, dashboard |
+| `helm/demo-app/` | Deployment, HPA, PDB, Ingress, NetworkPolicy, ServiceMonitor, alerts, dashboard |
 | `monitoring/` | Prometheus, Grafana, Loki and Alloy values, alert unit tests |
 
 ## Run locally
